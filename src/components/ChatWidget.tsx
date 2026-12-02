@@ -48,59 +48,78 @@ const ChatWidget = () => {
 
   // Using Gradio's /run/predict endpoint (synchronous, simpler)
   // Using Gradio Client with /chat api_name
-const sendMessage = async () => {
-  if (!inputValue.trim() || isLoading) return;
 
-  const messageToSend = inputValue;
+  const clientRef = useRef<any>(null);
 
-  const userMessage: ChatMessage = {
-    type: "user",
-    content: messageToSend,
-    timestamp: new Date(),
-  };
-
-  setMessages(prev => [...prev, userMessage]);
-  setInputValue("");
-  setIsLoading(true);
-
-  try {
-    // 1. Connect to your Hugging Face Space
-    const app = await Client.connect("Yashuu/Yash-s_bot");
-
-    // 2. Call the named Gradio API
-    const result = await app.predict("/chat", [
-      messageToSend, // message
-      3               // top_k
+  const sendMessage = async () => {
+    if (!inputValue.trim() || isLoading) return;
+  
+    const messageToSend = inputValue.trim();
+  
+    setMessages(prev => [
+      ...prev,
+      {
+        type: "user",
+        content: messageToSend,
+        timestamp: new Date(),
+      },
     ]);
+  
+    setInputValue("");
+    setIsLoading(true);
+  
+    try {
+      // Connect directly to the running Gradio Space
+      if (!clientRef.current) {
+        clientRef.current = await Client.connect(
+          "https://yashuu-yash-s-bot.hf.space"
+        );
+      }
+  
+      // Call the API endpoint named "chat"
+      const result = await clientRef.current.predict("/chat", [
+        messageToSend,
+        3,
+      ]);
+  
+    
+      const response = result.data[0] as any;
+  
+      const answer =
+        response?.answer ??
+        response?.response ??
+        (typeof response === "string" ? response : null) ??
+        "Sorry, I couldn't find an answer.";
+  
+      setMessages(prev => [
+        ...prev,
+        {
+          type: "bot",
+          content: answer,
+          sources: response?.sources ?? [],
+          timestamp: new Date(),
+        },
+      ]);
+  
+    } catch (error) {
+      console.error("Chatbot error:", error);
+  
+      setMessages(prev => [
+        ...prev,
+        {
+          type: "bot",
+          content: " The bot is currently sleeping bcoz they feel tired. Please contact Yash to wake it up. Sorry for the inconvenience!",
+          timestamp: new Date(),
+          isError: true,
+        },
+      ]);
+  
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
 
-    // 3. Extract response
-    const apiResponse = result.data[0] as any;
-
-    const botMessage: ChatMessage = {
-      type: "bot",
-      content: apiResponse?.answer ?? "I'm sorry, I couldn't find an answer.",
-      sources: apiResponse?.sources ?? [],
-      timestamp: new Date(),
-    };
-
-    setMessages(prev => [...prev, botMessage]);
-
-  } catch (error) {
-    console.error("Gradio Connection Error:", error);
-
-    const errorMessage: ChatMessage = {
-      type: "bot",
-      content:
-        "⚠️ Connection failed. The chatbot may be starting up (free HF Spaces can sleep). Please try again in a few seconds!",
-      timestamp: new Date(),
-      isError: true,
-    };
-
-    setMessages(prev => [...prev, errorMessage]);
-  } finally {
-    setIsLoading(false);
-  }
-};
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
