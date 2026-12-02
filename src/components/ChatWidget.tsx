@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, X, MessageCircle, Loader2, ExternalLink } from 'lucide-react';
 import { Client } from "@gradio/client";
+import ReactMarkdown from "react-markdown";
 
 interface Source {
   source: string;
@@ -190,7 +191,35 @@ const ChatWidget = () => {
                       : 'bg-white text-gray-800 shadow-md border border-gray-100'
                   }`}
                 >
-                  <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                  <div
+  className={`text-sm leading-relaxed ${
+    message.type === "user" ? "text-white" : "text-gray-800"
+  }`}
+>
+  {message.type === "user" ? (
+    <p className="whitespace-pre-wrap">{message.content}</p>
+  ) : (
+    <ReactMarkdown
+      components={{
+        p: ({ children }) => (
+          <p className="mb-2 last:mb-0">{children}</p>
+        ),
+        strong: ({ children }) => (
+          <strong className="font-bold">{children}</strong>
+        ),
+        ul: ({ children }) => (
+          <ul className="list-disc pl-5 mb-2 space-y-1">{children}</ul>
+        ),
+        ol: ({ children }) => (
+          <ol className="list-decimal pl-5 mb-2 space-y-1">{children}</ol>
+        ),
+        li: ({ children }) => <li>{children}</li>,
+      }}
+    >
+      {message.content}
+    </ReactMarkdown>
+  )}
+</div>
   
                   
                   <p className="text-xs mt-1 opacity-70">
